@@ -1,0 +1,88 @@
+# Penjelasan PyTorch Geometric dalam Kode
+
+## **Apa itu PyTorch Geometric**
+
+PyTorch Geometric (PyG) adalah library extension dari PyTorch yang dirancang khusus untuk deep learning pada data berbentuk graph. Library ini menyediakan berbagai tools dan implementasi yang sudah dioptimasi untuk bekerja dengan Graph Neural Networks (GNN). PyTorch Geometric memudahkan peneliti dan praktisi untuk mengimplementasikan model-model GNN tanpa harus menulis operasi graph secara manual dari nol. Library ini sangat populer karena menyediakan implementasi efisien dari berbagai arsitektur GNN state-of-the-art dan mendukung GPU acceleration untuk training yang lebih cepat.
+
+## **Komponen PyTorch Geometric dalam Kode**
+
+Dalam kode ini, PyTorch Geometric digunakan melalui dua komponen utama. **Pertama adalah torch_geometric.datasets** yang menyediakan dataset loader untuk memuat data graph beserta semua atributnya. **Kedua adalah torch_geometric.nn** yang berisi implementasi dari berbagai layer GNN seperti GCNConv, GATConv, dan SAGEConv. Kedua komponen ini bekerja sama untuk membangun, melatih, dan mengevaluasi model Graph Neural Network pada dataset Cora.
+
+## **Fungsi Planetoid Dataset Loader**
+
+**Import dan Penggunaan:**
+Kode mengimpor Planetoid dengan perintah "from torch_geometric.datasets import Planetoid" dan memuatnya dengan "dataset = Planetoid(root='/tmp/Cora', name='Cora')". Planetoid adalah kumpulan dataset citation network yang populer dalam penelitian GNN, termasuk Cora, CiteSeer, dan PubMed.
+
+**Fungsi Utama:**
+Planetoid secara otomatis mendownload dataset Cora yang berisi 2708 scientific papers sebagai nodes dan 5429 citations sebagai edges. Dataset ini sudah dilengkapi dengan node features (bag-of-words representation dengan 1433 fitur), labels (7 kategori paper), dan data splits untuk training, validation, dan testing. Format data yang dihasilkan adalah torch_geometric.data.Data object yang menggunakan format COO (Coordinate) untuk menyimpan graph secara efisien.
+
+**Atribut Penting:**
+Objek data memiliki atribut data.x untuk node features, data.edge_index untuk struktur graph, data.y untuk labels, dan data.train_mask, data.val_mask, data.test_mask untuk menandai node mana yang digunakan untuk training, validation, dan testing. Semua atribut ini sudah dalam format tensor PyTorch yang siap digunakan untuk training model.
+
+## **Fungsi GCNConv Layer**
+
+**Import dan Penggunaan:**
+Kode mengimpor GCNConv dengan "from torch_geometric.nn import GCNConv" dan menggunakannya dalam class GCN dengan "self.conv1 = GCNConv(input_dim, hidden_dim)" dan "self.conv2 = GCNConv(hidden_dim, output_dim)".
+
+**Fungsi Utama:**
+GCNConv adalah implementasi Graph Convolutional layer yang melakukan message passing untuk mengagregasi informasi dari tetangga setiap node. Layer pertama mengubah input features (1433 dimensi) menjadi hidden representation (16 dimensi), dan layer kedua mengubah hidden representation menjadi output predictions (7 dimensi untuk 7 kelas). GCNConv menggunakan normalized aggregation yang mempertimbangkan degree dari nodes untuk stabilitas training.
+
+**Cara Kerja:**
+Setiap GCNConv layer menerima dua input yaitu node features (x) dan graph structure (edge_index), lalu melakukan operasi convolution pada graph untuk menghasilkan node representations yang sudah menggabungkan informasi dari tetangga. Proses ini disebut message passing dimana setiap node mengumpulkan dan mengagregasi informasi dari nodes yang terhubung dengannya.
+
+## **Fungsi GATConv Layer**
+
+**Import dan Penggunaan:**
+GATConv diimpor bersama dengan GCNConv dan digunakan dalam class GAT dengan "self.conv1 = GATConv(input_dim, hidden_dim, heads=8)" dan "self.conv2 = GATConv(hidden_dim * heads, output_dim, heads=1)".
+
+**Fungsi Utama:**
+GATConv adalah implementasi Graph Attention layer yang menggunakan attention mechanism untuk memberikan bobot berbeda pada tetangga yang berbeda. Layer pertama menggunakan 8 attention heads yang belajar 8 pola attention berbeda secara paralel, kemudian outputnya digabungkan menjadi 128 dimensi (16 x 8). Layer kedua menggunakan 1 attention head untuk menghasilkan final predictions.
+
+**Keunggulan:**
+Berbeda dengan GCNConv yang memberikan bobot sama untuk semua tetangga, GATConv dapat secara otomatis belajar mana tetangga yang lebih penting untuk setiap node. Attention mechanism membuat GAT lebih ekspresif dan dapat menangkap pola yang lebih kompleks, meskipun dengan computational cost yang lebih tinggi.
+
+## **Fungsi SAGEConv Layer**
+
+**Import dan Penggunaan:**
+SAGEConv diimpor bersama layer lainnya dan digunakan dalam class GraphSAGE dengan "self.conv1 = SAGEConv(input_dim, hidden_dim, aggr='mean')" dan "self.conv2 = SAGEConv(hidden_dim, output_dim, aggr='mean')".
+
+**Fungsi Utama:**
+SAGEConv adalah implementasi GraphSAGE yang dirancang untuk scalability dan inductive learning. Layer ini mengagregasi informasi dari tetangga menggunakan aggregation function yang bisa disesuaikan, dalam kode ini menggunakan mean aggregation yang merata-ratakan features dari semua tetangga. GraphSAGE menggabungkan aggregated neighbor features dengan fitur node itu sendiri untuk menghasilkan representasi yang kaya.
+
+**Karakteristik:**
+Parameter aggr='mean' menunjukkan bahwa fitur dari semua tetangga dirata-ratakan. GraphSAGE lebih fleksibel karena mendukung berbagai aggregation functions seperti mean, max, atau sum. Model ini juga mendukung neighbor sampling yang membuat GraphSAGE scalable untuk graph yang sangat besar.
+
+## **Format Data Graph (Edge Index)**
+
+**Format COO:**
+PyTorch Geometric menggunakan format COO (Coordinate) untuk merepresentasikan graph structure. Edge_index memiliki shape 2 x num_edges, dimana baris pertama berisi source nodes dan baris kedua berisi destination nodes. Contohnya [[0, 1, 2], [1, 2, 0]] berarti ada edge dari node 0 ke 1, dari node 1 ke 2, dan dari node 2 ke 0.
+
+**Efisiensi:**
+Format ini sangat efisien untuk sparse graphs karena hanya menyimpan edges yang benar-benar ada. Untuk dataset Cora dengan 2708 nodes, jumlah possible edges adalah sekitar 7 juta, tetapi actual edges hanya 5429. Dengan format COO, kita hanya perlu menyimpan 5429 edges yang ada, menghemat memory secara signifikan dan membuat operasi graph convolution lebih cepat.
+
+## **Message Passing Framework**
+
+**Konsep Dasar:**
+Semua layer GNN dalam PyTorch Geometric mengikuti paradigma message passing yang terdiri dari tiga tahap: message creation (membuat pesan dari source node), aggregation (mengumpulkan pesan dari semua tetangga), dan update (memperbarui node features berdasarkan pesan yang diagregasi).
+
+**Implementasi dalam Forward Pass:**
+Dalam method forward, input x (node features) dan edge_index (graph structure) dilewatkan ke setiap conv layer. Conv layer melakukan message passing untuk menghasilkan updated node representations yang sudah menggabungkan informasi dari tetangga. PyTorch Geometric mengabstraksikan kompleksitas message passing sehingga user tidak perlu mengimplementasikan detail low-level secara manual.
+
+## **Training Process dengan PyTorch Geometric**
+
+**Full-batch Training:**
+Kode menggunakan full-batch training dimana seluruh graph diproses sekaligus dalam setiap epoch. Forward pass dilakukan dengan memanggil model(data.x, data.edge_index) yang melakukan message passing melalui seluruh graph. Loss dihitung hanya untuk training nodes menggunakan data.train_mask, sehingga validation dan test nodes tidak mempengaruhi training.
+
+**Efisiensi GPU:**
+PyTorch Geometric sudah mengoptimasi semua operasi graph untuk GPU acceleration. Operasi seperti gathering features dari neighbors, matrix multiplication untuk transformasi, dan aggregation semuanya dapat dijalankan di GPU untuk training yang jauh lebih cepat dibandingkan implementasi manual di CPU.
+
+## **Kesimpulan Peran PyTorch Geometric**
+
+**Kemudahan Implementasi:**
+PyTorch Geometric sangat mempermudah implementasi Graph Neural Networks dengan menyediakan dataset loaders yang siap pakai, layer-layer GNN yang sudah dioptimasi, dan format data yang efisien. Tanpa PyG, kita harus mengimplementasikan semua operasi graph secara manual yang sangat kompleks dan error-prone.
+
+**Performa dan Efisiensi:**
+Library ini menyediakan implementasi yang sudah dioptimasi untuk GPU, format data yang memory-efficient untuk sparse graphs, dan berbagai utilities untuk manipulasi graph. Hal ini memungkinkan training model GNN yang cepat dan efisien bahkan untuk graph yang besar.
+
+**Fokus pada Eksperimen:**
+Dengan PyTorch Geometric, peneliti dan praktisi dapat fokus pada desain arsitektur model dan eksperimen daripada menghabiskan waktu untuk implementasi low-level details. Library ini menyediakan building blocks yang powerful dan fleksibel untuk berbagai aplikasi graph learning.
